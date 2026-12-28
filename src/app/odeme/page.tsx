@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Clock } from "lucide-react";
 
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { PageHeading } from "@/components/site/page-heading";
@@ -18,15 +17,18 @@ export default async function CheckoutPage() {
 
   return (
     <div className={`${styles.container} ${styles.page}`}>
-      <PageHeading eyebrow="Alışverişin" title="Ödeme" meta="Adres bilgilerini gir, ödemeni iyzico güvencesiyle tamamla." />
+      <PageHeading
+        eyebrow="Alışverişin"
+        title={store?.checkout?.enabled ? "Ödeme" : "Teslimat ve ödeme"}
+        meta={store?.checkout?.enabled ? "Adres bilgilerini gir, ödemeni iyzico güvencesiyle tamamla." : undefined}
+      />
       <div className="mt-8">
-        {store?.checkout?.enabled ? (
+        {store?.checkout ? (
           <CheckoutForm store={store} />
         ) : (
           <div className={styles.emptyState}>
-            <Clock aria-hidden="true" />
-            <h2>Online ödeme çok yakında</h2>
-            <p>Ödeme altyapımızı hazırlıyoruz. Sepetiniz hesabınızda saklı kalır; açıldığında buradan devam edebilirsiniz.</p>
+            <h2>Mağaza bilgileri yüklenemedi</h2>
+            <p>Lütfen kısa bir süre sonra tekrar deneyin.</p>
             <Link href="/sepet" className={styles.textLink}>Sepete dön</Link>
           </div>
         )}

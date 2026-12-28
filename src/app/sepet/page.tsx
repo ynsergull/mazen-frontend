@@ -9,7 +9,7 @@ import styles from "@/components/site/storefront.module.css";
 export const metadata: Metadata = { title: "Sepetim" };
 
 export default async function CartPage() {
-  // Odeme acik mi bilgisi sunucudan (ISR, 1 saat); acilinca "Odemeye gec" /odeme'ye gider
+  // Kapalıyken de teslimat ve ödeme koşullarına sepetten ulaşılabilir.
   const store = await getStoreInfo();
 
   return (

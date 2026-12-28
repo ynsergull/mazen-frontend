@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { Loader2, Lock, MapPin, ShoppingBag } from "lucide-react";
+import { ChevronRight, FileText, Loader2, Lock, MapPin, ShoppingBag, Truck } from "lucide-react";
 
 import { AddressFields, type AddressFieldsValue, EMPTY_ADDRESS_FIELDS, toAddressPayload } from "@/components/account/address-fields";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCart } from "@/components/cart/cart-provider";
 import { Field, FormError } from "@/components/forms/field";
-import { AgreementsDialog, useAgreementsDialog } from "@/components/legal/agreements-dialog";
+import { AgreementsDialog, CHECKOUT_AGREEMENTS, useAgreementsDialog } from "@/components/legal/agreements-dialog";
 import { IyzicoPayBadge } from "@/components/site/payment-logos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -74,7 +74,86 @@ function AddressPicker({ addresses, choice, onChoose, idPrefix }: {
   );
 }
 
+function OrderSummary({ store }: { store: StoreInfo }) {
+  const { cart } = useCart();
+  return (
+    <>
+      <h2 className="font-semibold">Sipariş özeti</h2>
+      <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
+        {cart.items.map((item) => (
+          <li key={item.product.id} className="flex justify-between gap-3">
+            <span className="line-clamp-2 min-w-0">{item.product.name} <span className="text-muted-foreground">× {item.qty}</span></span>
+            <span className="shrink-0 tabular-nums">{formatPrice(item.line_total)}</span>
+          </li>
+        ))}
+      </ul>
+      <Separator />
+      <dl className="space-y-2 text-sm">
+        <div className="flex justify-between"><dt>Ara toplam</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
+        <div className="flex justify-between"><dt>Kargo</dt><dd>{cart.shipping_fee === 0 ? "Ücretsiz" : formatPrice(cart.shipping_fee)}</dd></div>
+        <Separator />
+        <div className="flex justify-between text-base font-semibold"><dt>Toplam</dt><dd>{formatPrice(cart.total)}</dd></div>
+      </dl>
+      <p className="text-xs text-muted-foreground">Tüm fiyatlara KDV dahildir. Kargo: {store.business.dispatch_days ?? "3"} iş günü içinde teslimata verilir.</p>
+    </>
+  );
+}
+
+// Siparişler kapalıyken adres ve ödeme formunu hiç yükleme.
+function CheckoutPreview({ store }: { store: StoreInfo }) {
+  const { cart, loading } = useCart();
+  const agreements = useAgreementsDialog(() => checkoutApi.agreements({}));
+  const hasItems = cart.items.length > 0;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="min-w-0 space-y-5">
+        <p className="rounded-lg border bg-muted/50 p-4 text-sm" role="status">
+          Şu anda online sipariş almıyoruz. Bu sayfada sipariş oluşturulmaz ve ödeme alınmaz.
+        </p>
+        <Card>
+          <CardContent className="space-y-4 text-sm">
+            <h2 className="flex items-center gap-2 text-base font-semibold"><Truck className="size-5" /> Teslimat ve fatura</h2>
+            <p>Türkiye genelinde gönderim yapıyoruz. Siparişler en geç {store.business.dispatch_days ?? "3"} iş günü içinde kargoya verilir.</p>
+            <p>Kargo ücreti {formatPrice(store.shipping.fee)}. {formatPrice(store.shipping.free_threshold)} ve üzeri siparişlerde kargo ücretsizdir.</p>
+            <p>Teslimat ve fatura adresleri farklı olabilir. Bireysel veya kurumsal fatura seçebilirsiniz.</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 underline underline-offset-4">
+              <Link href="/sayfa/teslimat-ve-kargo">Teslimat ve kargo</Link>
+              <Link href="/sayfa/iade-ve-cayma">İade ve cayma</Link>
+            </div>
+            <Separator />
+            <h2 className="flex items-center gap-2 text-base font-semibold"><FileText className="size-5" /> Sözleşmeler</h2>
+            {CHECKOUT_AGREEMENTS.map(({ slug, title }) => (
+              hasItems ? (
+                <button key={slug} type="button" className="flex w-full items-center justify-between gap-2 text-left hover:underline" onClick={() => agreements.show(slug)}>
+                  {title} <ChevronRight className="size-4" />
+                </button>
+              ) : (
+                <Link key={slug} className="block underline underline-offset-4" href={`/sayfa/${slug}`}>{title}</Link>
+              )
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+      <Card className="h-fit min-w-0">
+        <CardContent className="space-y-4">
+          {loading ? <Skeleton className="h-40" /> : hasItems ? <OrderSummary store={store} /> : <p>Sepetiniz boş.</p>}
+          <Button className="w-full" variant="outline" nativeButton={false} render={<Link href={hasItems ? "/sepet" : "/urunler"} />}>
+            {hasItems ? "Sepete dön" : "Ürünlere göz at"}
+          </Button>
+          <IyzicoPayBadge />
+        </CardContent>
+      </Card>
+      <AgreementsDialog dialog={agreements} description="Bu önizlemede sepetinizdeki ürünler ve güncel tutarlar yer alır." />
+    </div>
+  );
+}
+
 export function CheckoutForm({ store }: { store: StoreInfo }) {
+  return store.checkout.enabled ? <ActiveCheckoutForm store={store} /> : <CheckoutPreview store={store} />;
+}
+
+function ActiveCheckoutForm({ store }: { store: StoreInfo }) {
   const { cart, loading: cartLoading } = useCart();
   const { user, loading: authLoading } = useAuth();
 
@@ -291,23 +370,7 @@ export function CheckoutForm({ store }: { store: StoreInfo }) {
 
       <Card className="h-fit lg:sticky lg:top-24">
         <CardContent className="space-y-4">
-          <h2 className="font-semibold">Sipariş özeti</h2>
-          <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
-            {cart.items.map((item) => (
-              <li key={item.product.id} className="flex justify-between gap-3">
-                <span className="line-clamp-2 min-w-0">{item.product.name} <span className="text-muted-foreground">× {item.qty}</span></span>
-                <span className="shrink-0 tabular-nums">{formatPrice(item.line_total)}</span>
-              </li>
-            ))}
-          </ul>
-          <Separator />
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between"><dt>Ara toplam</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
-            <div className="flex justify-between"><dt>Kargo</dt><dd>{cart.shipping_fee === 0 ? "Ücretsiz" : formatPrice(cart.shipping_fee)}</dd></div>
-            <Separator />
-            <div className="flex justify-between text-base font-semibold"><dt>Toplam</dt><dd>{formatPrice(cart.total)}</dd></div>
-          </dl>
-          <p className="text-xs text-muted-foreground">Tüm fiyatlara KDV dahildir. Kargo: {store.business.dispatch_days ?? "3"} iş günü içinde teslimata verilir.</p>
+          <OrderSummary store={store} />
 
           <label className="flex items-start gap-2 text-xs leading-relaxed">
             <Checkbox className="mt-0.5" checked={acceptTerms} onCheckedChange={(checked) => setAcceptTerms(checked === true)} />

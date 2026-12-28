@@ -103,11 +103,12 @@ export function CartView({ checkoutEnabled = false }: { checkoutEnabled?: boolea
             <div className="flex justify-between text-base font-semibold"><dt>Toplam</dt><dd>{formatPrice(cart.total)}</dd></div>
           </dl>
           <p className="text-xs text-muted-foreground">Tüm fiyatlara KDV dahildir.</p>
-          {checkoutEnabled ? (
-            <Button size="lg" className="w-full" nativeButton={false} render={<Link href="/odeme" />}>Ödemeye geç</Button>
-          ) : (
-            <Button size="lg" className="w-full" disabled>Ödemeye geç (yakında)</Button>
+          {!checkoutEnabled && (
+            <p className="text-sm text-muted-foreground">Şu anda online sipariş almıyoruz. Teslimat ve ödeme koşullarını inceleyebilirsiniz.</p>
           )}
+          <Button size="lg" className="w-full" nativeButton={false} render={<Link href="/odeme" />}>
+            {checkoutEnabled ? "Ödemeye geç" : "Teslimat ve ödemeyi incele"}
+          </Button>
           <PaymentLogos compact />
         </CardContent>
       </Card>
